@@ -66,17 +66,25 @@ void Config::Load()
         }
         else if (json.contains("CategoryFilter"))
         {
-            auto casted =
-                magic_enum::enum_flags_cast<CategoryFilterBehaviour>(json.at("CategoryFilter").get<std::string>());
-            if (casted.has_value() &&
-                (*casted == CategoryFilterBehaviour::Disabled ||
-                 magic_enum::enum_flags_test(*casted, CategoryFilterBehaviour::DisplayCategoriesWithAchievements)))
+            const auto value = json.at("CategoryFilter").get<std::string>();
+
+            if (value == magic_enum::enum_name(CategoryFilterBehaviour::Disabled) || value.empty())
             {
-                G::Exclusions->CategoryFilter = casted.value();
+                G::Exclusions->CategoryFilter = CategoryFilterBehaviour::Disabled;
             }
             else
             {
-                /* TODO: report failure */
+                auto casted = magic_enum::enum_flags_cast<CategoryFilterBehaviour>(value);
+
+                if (casted.has_value() &&
+                    magic_enum::enum_flags_test(*casted, CategoryFilterBehaviour::DisplayCategoriesWithAchievements))
+                {
+                    G::Exclusions->CategoryFilter = *casted;
+                }
+                else
+                {
+                    /* TODO: report failure */
+                }
             }
         }
     }
@@ -93,6 +101,10 @@ void Config::Save()
     json["SeasonalAchievementsHandling"] = G::Exclusions->SeasonalAchievements;
     json["RepeatableAchievementsHandling"] = G::Exclusions->RepeatableAchievements;
     json["CategoryFilter"] = magic_enum::enum_flags_name(G::Exclusions->CategoryFilter);
+    if (auto flags = G::Exclusions->CategoryFilter; flags != CategoryFilterBehaviour::Disabled)
+        json["CategoryFilter"] = magic_enum::enum_flags_name(flags);
+    else
+        json["CategoryFilter"] = magic_enum::enum_name(flags);
     json["AdventureGuidePrioritized"] = G::Trends->AdventureGuidePrioritized;
     if (G::Exclusions->MasteryPoints.has_value())
     {
